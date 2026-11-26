@@ -2,6 +2,48 @@
 
 构建一个日志分析 AI 助手，帮助安全人员快速分析系统日志并发现异常行为
 
+## 个人贡献（本仓库为小组项目 fork）
+
+> 上游仓库：[lingluofly/Log_Analysis_AI_Assistant](https://github.com/lingluofly/Log_Analysis_AI_Assistant)。
+> 以下内容可由本仓库的提交记录核对：`git log --author="2847792947@qq.com"`。
+
+**负责模块**：日志采集层（`src/collectors/`）、本地 Kafka 环境、采集测试与文档。
+
+### 提交记录（相对上游，共 4 个 commit）
+
+| 日期 | Commit | 说明 |
+| --- | --- | --- |
+| 2026-03-24 | `e0946c1` | fix: 放宽 langchain-core 版本限制以解决依赖冲突 |
+| 2026-04-07 | `6b34cd7` | 更新仓库说明 |
+| 2026-04-08 | `b581085` | collectors 功能与 Kafka 环境测试 |
+| 2026-04-15 | `357e8e6` | Add collector_readme.md |
+
+### 主要改动（约 +990 行，不含误提交的 `myenv/`）
+
+| 文件 | 改动 | 内容 |
+| --- | --- | --- |
+| `src/collectors/base.py` | +29 / −45 | 重构采集基类：字段校验与 enrich |
+| `src/collectors/filebeat.py` | +63 / −59 | 实现 Filebeat → Kafka 消费者与字段抽取 |
+| `src/collectors/flume.py` | +49 / −58 | 实现 Flume / 批量场景 Kafka 消费者 |
+| `docker-compose-kraft.yml` | +15 | 单节点 KRaft 模式 Kafka（免 ZooKeeper） |
+| `config/filebeat.yml` | +37 / −50 | Filebeat 直投 Kafka 的采集配置 |
+| `simulate_logs.py` | +66 | 模拟日志生成器，用于联调与测试造数 |
+| `tests/integration_test_collectors.py` | +269 | 真实环境集成测试（Docker + Filebeat） |
+| `tests/test_collectors.py` | +122 / −8 | 采集器单元测试（mock Kafka） |
+| `collector_readme.md` | +327 | 采集模块使用文档 |
+| `.gitignore` / `requirements.txt` | +3 / −1 | 忽略 `filebeat_data/`、放宽依赖版本 |
+
+### 技术要点
+
+1. **把 TODO 骨架做成可用组件**：上游三个采集器只有接口与 `TODO`，本仓库实现了基于 Kafka 的消费逻辑——`FilebeatCollector` 消费 Filebeat 投递的带元数据日志，`FlumeCollector` 面向批量/高吞吐场景，两者共用 `BaseCollector` 的校验与 enrich。
+2. **统一字段模型**：`timestamp / log_type / source / message / host / offset / partition`，兼容「结构化 JSON」与「纯文本日志」两种输入，解析失败时降级为纯文本记录。
+3. **可复现的本地环境**：`docker compose` 起 KRaft 模式 Kafka，Filebeat 8.19 直投 topic，`simulate_logs.py` 造数，一条命令复现联调场景。
+4. **测试分层**：单测 mock Kafka 验证校验 / enrich / 消费产出；集成测试跑真实 Docker + Filebeat，覆盖「基础消费 5 条」与「增量消费 offset 单调递增」两个关键行为。
+
+### 已知遗留
+
+- `myenv/`（Python 虚拟环境）与重复的 `require.txt` 为误提交，待清理并加入 `.gitignore`。
+
 ## 项目背景
 
 企业每天都会产生大量日志，包含但不限于：
